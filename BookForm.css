@@ -1,0 +1,112 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { getDashboardStats, getBooks } from '../api';
+import './Dashboard.css';
+
+function Dashboard() {
+  const [stats, setStats] = useState(null);
+  const [recentBooks, setRecentBooks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [statsData, booksData] = await Promise.all([
+          getDashboardStats(),
+          getBooks()
+        ]);
+        setStats(statsData);
+        setRecentBooks(booksData.slice(0, 5));
+      } catch (err) {
+        setError('Failed to load dashboard data.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  if (loading) return <div className="spinner"></div>;
+
+  return (
+    <div className="page-container">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Welcome back, {user.first_name || user.username}! 👋</h1>
+          <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Here's your library overview</p>
+        </div>
+        <Link to="/books/add" className="btn btn-primary">➕ Add New Book</Link>
+      </div>
+
+      {error && <div className="alert alert-error">{error}</div>}
+
+      {/* Stats Cards */}
+      {stats && (
+        <div className="stats-grid">
+          <div className="stat-card stat-blue">
+            <div className="stat-icon">📚</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.total_books}</div>
+              <div className="stat-label">Total Books</div>
+            </div>
+          </div>
+          <div className="stat-card stat-green">
+            <div className="stat-icon">✅</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.available_books}</div>
+              <div className="stat-label">Available Books</div>
+            </div>
+          </div>
+          <div className="stat-card stat-purple">
+            <div className="stat-icon">🙋</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.my_books}</div>
+              <div className="stat-label">My Books</div>
+            </div>
+          </div>
+          <div className="stat-card stat-orange">
+            <div className="stat-icon">👥</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.total_users}</div>
+              <div className="stat-label">Total Users</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Books */}
+      <div className="card" style={{ marginTop: '28px' }}>
+        <div className="section-header">
+          <h2 className="section-title">📖 Recently Added Books</h2>
+          <Link to="/books" className="btn btn-outline btn-sm">View All</Link>
+        </div>
+
+        {recentBooks.length === 0 ? (
+          <div className="empty-state">
+            <p>No books added yet. <Link to="/books/add">Add the first one!</Link></p>
+          </div>
+        ) : (
+          <div className="recent-books">
+            {recentBooks.map(book => (
+              <div key={book.id} className="recent-book-item">
+                <div className="book-cover">📗</div>
+                <div className="book-info">
+                  <div className="book-title">{book.title}</div>
+                  <div className="book-meta">{book.author} · {book.genre} · {book.published_year}</div>
+                </div>
+                <span className={`badge ${book.is_available ? 'badge-green' : 'badge-red'}`}>
+                  {book.is_available ? 'Available' : 'Borrowed'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default Dashboard;
